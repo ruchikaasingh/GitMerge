@@ -1,47 +1,29 @@
-# PR Conflict Review Workbench
+# Merge Review Workbench
 
-A beginner-friendly research prototype for reviewing Git merge-conflict suggestions. It uses React and JavaScript for the UI, FastAPI for the API/model, and MySQL for saved reviewer decisions.
+A local research prototype for resolving GitHub pull request conflicts in a developer's existing local checkout. It combines React, FastAPI, the current Random Forest model, local Git operations, and optional MySQL review history. It writes reviewed resolutions into the selected checkout and stages them. It does not commit or push.
 
-The current demo analyzes a conflict pasted into the UI. It does **not** connect to GitHub or write commits yet. The GitHub App and PR-branch update flow will be implemented separately after this local workflow is in place.
+## What works
 
-## Folder layout
+- Paste and analyze one Git conflict, compare both sides, preview a selected strategy, and save the reviewer decision to MySQL.
+- Enter an open same-repository GitHub PR URL and the path to the root of its local checkout. Before changing files, the backend verifies the checkout's `origin`, clean worktree, source branch, and current PR head SHA. It then fetches the base branch and opens the merge in that checkout.
+- View model suggestions per hunk, choose a PR/base/both resolution or edit a hunk, and inspect the complete-file preview. After explicit confirmation, the app verifies that textual markers are removed and stages that file in the selected checkout.
+- After all conflicts are resolved, optionally run an explicitly selected npm build/test, Maven test, Gradle test, or pytest profile in the local checkout. Results and limited command output are shown in the review; passing checks do not prove semantic correctness.
+- Close the review while leaving the merge and staged changes for the developer to inspect and commit, or explicitly abort the merge. The app has no commit or push command.
 
-```text
-.
-├── frontend/                   # React + Vite interface
-│   ├── src/
-│   │   ├── components/         # Conflict editor and review history
-│   │   ├── services/           # Calls to the FastAPI endpoints
-│   │   ├── App.jsx
-│   │   └── styles.css
-│   ├── package.json
-│   └── package-lock.json
-├── backend/                    # SQLAlchemy models and Alembic migration
-│   └── alembic/versions/
-├── database/setup.sql          # One-time local MySQL database/user setup
-├── main.py                     # FastAPI application
-├── conflict_resolver.py        # Existing ML prediction and candidate logic
-├── train_model.py              # Existing training script
-├── training_data.csv           # Training data for the existing model
-├── requirements.txt
-└── .env.example
-```
+Private repositories require `GITHUB_TOKEN` in the backend `.env` with read access to pull requests and repository contents. The token is used for the GitHub API request and base-branch fetch; it is not stored in MySQL or Git configuration. Do not commit `.env`.
 
-## Set up the demo on your computer
+## Run locally on Windows
 
-### 1. Install prerequisites
+### Prerequisites
 
-- Python 3.13
-- Node.js 20.19+ (Node 24 LTS is suitable)
-- MySQL Server 8.4
+- Git for Windows on `PATH`
+- Python 3.11 or newer (3.13 is suitable)
+- Node.js 20.19 or newer
+- MySQL Server 8.x (only needed for saved review history)
 
-### 2. Create the local MySQL database
+### First-time setup
 
-Open [database/setup.sql](database/setup.sql) in MySQL Workbench while connected as an administrator, then run it. It creates a local development database and app user. The example password is only for a local demo; change it before using this outside your own computer, and update `DATABASE_URL` accordingly.
-
-### 3. Configure the backend
-
-From the repository root in PowerShell:
+From the project root in PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -49,15 +31,23 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python train_model.py
+```
+
+For persistent review history, create the database and local development user using `database/setup.sql`, then run:
+
+```powershell
 alembic upgrade head
+```
+
+Edit `DATABASE_URL` in `.env` if your local MySQL username, password, host, or database differs. For a private PR, add `GITHUB_TOKEN=...` to `.env`.
+
+Start the API from the project root:
+
+```powershell
 uvicorn main:app --reload
 ```
 
-The training command creates the local `strategy_model.pkl` from the tracked CSV. The database migration creates the review-history table.
-
-### 4. Start the frontend
-
-Open a second PowerShell window:
+In a second PowerShell window:
 
 ```powershell
 Set-Location frontend
@@ -65,35 +55,52 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The UI calls FastAPI at <http://localhost:8000> by default. API health is available at <http://localhost:8000/health>, and interactive API documentation is at <http://localhost:8000/docs>.
+Open <http://localhost:5173>. The API is at <http://localhost:8000>, health at `/health`, and interactive API docs at `/docs`. If port 8000 is occupied, set `VITE_API_BASE_URL` in `frontend/.env.local` to the chosen local API address and restart Vite.
 
-Paste a conflict block, analyze it, review the candidate, choose a strategy, and save your decision. MySQL stores the strategy and optional repository/PR/file references; it does not store the pasted source code.
+## Project structure
 
-Stop each server with `Ctrl+C` when finished. The local MySQL service remains installed and can be stopped using Windows Services or MySQL Workbench.
+```text
+backend/                 MySQL helpers, migrations, in-place GitHub PR workflow
+data/raw/                original benchmark and source datasets
+data/processed/          training_data.csv used by the current model
+database/                local MySQL setup script
+frontend/                React + Vite user interface
+research/evaluation/     model comparison scripts, snapshot, and recorded outputs
+project updates/         project summaries and authored status documents
+main.py                  FastAPI application and HTTP routes
+conflict_resolver.py     model loading, conflict parsing, and prediction
+features.py              shared model feature transformer
+train_model.py           Random Forest training and evaluation
+prepare_dataset.py       builds processed training records from ConflictBench
+```
 
-## Database notes
+## Research status and novelty boundary
 
-There was no SQLite database or SQLite integration in the existing project, so there were no records to migrate. MySQL is being added as the first persistent store. Alembic manages its schema. The initial `conflict_reviews` table stores review decisions and references, not GitHub credentials or source code.
+This is an implementation prototype, not evidence of a novel prediction algorithm. RPredictor already predicts keep-left, keep-right, and manual strategies and evaluates Random Forest among familiar classifiers. Other work evaluates merge tools and automated or semi-structured conflict resolution. Do not claim that this project is the first conflict-strategy predictor, that Random Forest itself is novel, or that model confidence makes automatic merging safe.
 
-The connection pool checks connections before reuse. Review history is indexed by repository, PR number, and creation time. Actual PR locking is not needed yet because GitHub webhooks and concurrent PR jobs are not implemented. Before adding those, we should add a merge-job table with a unique repository/PR/head-SHA key and use a row lock while processing each job.
+A candidate contribution to evaluate is the **end-to-end, human-approved local PR workflow**: per-hunk model suggestions are linked to a real PR merge context and an approved resolution is written into the developer's actual checkout. The developer still controls the commit and push, so the team can review changes through its normal process. This workflow integration is not automatically a novel research contribution; a stronger claim needs a documented comparison, reproducible task set, measures of correctness and failure, and a literature review current at submission time.
 
-## API endpoints
+The feasible two-person artifact evaluation, measures, claim templates, and evidence limits are documented in [`research/evaluation-plan.md`](research/evaluation-plan.md). It needs no cloud deployment or recruited participants. No human workflow evaluation has been conducted, so developer benefit claims are not supported. A human study is an optional future extension.
 
-- `GET /health` — API and optional database status.
-- `POST /analyze` — parse a raw Git conflict block and get the existing model suggestion.
-- `POST /predict` — predict from already separated left and right code.
-- `GET /api/reviews` — list the latest 50 saved decisions (requires MySQL).
-- `POST /api/reviews` — save a reviewer decision (requires MySQL).
+The checked-in preliminary evaluation snapshot in `research/evaluation/` uses 135 records and a 27-record held-out split. The saved run reports Random Forest accuracy 0.481 and macro-F1 0.323, versus Logistic Regression accuracy 0.444 and macro-F1 0.308; five-fold RF accuracy is 0.370 ± 0.052. RF recalled none of the three held-out “accept both sides” cases. These are weak, small-sample preliminary results, not a claim of superior performance. Re-run `compare_models.py` and `selective_analysis.py` from `research/evaluation/` to reproduce the recorded comparison; do not present the results as final until the dataset provenance, split design, and evaluation protocol have been verified.
 
-## Next implementation stages
+Related work to discuss (verify publication versions and add a full bibliography in the paper):
 
-1. Add an isolated GitHub integration module for app installation and read-only PR access.
-2. Fetch the PR branches in a temporary Git worktree and extract the real conflicting hunks.
-3. Show a complete patch preview and apply only reviewer-approved resolutions.
-4. Add an explicit, guarded commit to the PR source branch and handle updated heads, permissions, branch protections, and repository checks.
-5. Add webhook handling and per-PR database locks when concurrent processing is introduced.
-6. Revisit the ML model only after the UI-to-API flow is working and can be evaluated.
+- RPredictor, *Automatic Prediction of Developers’ Resolutions for Software Merge Conflicts*, Journal of Systems and Software, 2023: https://doi.org/10.1016/j.jss.2023.111836
+- ConflictBench, *A Benchmark to Evaluate Software Merge Tools*, Journal of Systems and Software, 2024: https://doi.org/10.1016/j.jss.2024.112084
+- MergeBot, *A platform of semi-structured merge conflict resolution for C/C++ code*, SoftwareX, 2025: https://doi.org/10.1016/j.softx.2025.102144
+- WizardMerge, *Save Us from Merging without Any Clues*, ACM Transactions on Software Engineering and Methodology, 35(1), Article 22, 2026: https://doi.org/10.1145/3731751
+- Merge-Bench, ICPR 2026: https://homes.cs.washington.edu/~mernst/pubs/merge-bench-icpr2026-abstract.html
 
-## Local-only security note
+## Important limitations
 
-This demo does not include user authentication. Keep the API and MySQL on your own machine while developing, and do not expose them to a public network.
+- The selected local branch must exactly match the PR head SHA and have no uncommitted or untracked files. The app currently supports same-repository textual PR conflicts, not fork PRs, binary conflicts, or all rename/delete cases.
+- The app does not commit or push, and build/test results do not prove semantic behavior. Validation is explicitly started by the reviewer, supports a small set of project-native profiles, and stops after five minutes. Other team members see the resolution after a developer commits and pushes it through the team's normal workflow.
+- Model probabilities are uncalibrated; all suggestions require human review. Combining text can create duplicate declarations or invalid code.
+- Review-session metadata is held in API process memory. If the API stops during an open merge, the Git merge remains in the selected checkout; inspect `git status` and finish it or run `git merge --abort` there.
+- MySQL is only required for review history. No pasted code or GitHub token is saved to the database.
+- This local demo has no user authentication. Keep the API bound to localhost and do not expose it to a public network.
+
+## Database
+
+There was no SQLite database to migrate. MySQL is the first persistent store. Alembic manages the `conflict_reviews` table, which stores decision metadata and optional repository/PR/file references, not source code.

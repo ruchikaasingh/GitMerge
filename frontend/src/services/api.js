@@ -25,4 +25,18 @@ export const api = {
     method: "POST",
     body: JSON.stringify(review),
   }),
+  inspectPullRequest: (url, localRepoPath) => request("/api/github/pr/inspect", {
+    method: "POST",
+    body: JSON.stringify({ url, local_repo_path: localRepoPath }),
+  }),
+  resolvePullRequest: (workspaceId, strategy, manualCode, manualPath) => request(`/api/github/workspaces/${workspaceId}/resolve`, {
+    method: "POST",
+    body: JSON.stringify({ strategy, manual_code: manualCode, manual_path: manualPath }),
+  }),
+  validatePullRequest: (workspaceId, profile) => request(`/api/github/workspaces/${workspaceId}/validate`, {
+    method: "POST",
+    body: JSON.stringify({ profile }),
+  }),
+  closePullRequest: (workspaceId) => request(`/api/github/workspaces/${workspaceId}`, { method: "DELETE" }),
+  abortPullRequest: (workspaceId) => request(`/api/github/workspaces/${workspaceId}/abort`, { method: "POST" }),
 };

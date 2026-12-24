@@ -1,0 +1,32 @@
+Class distribution:
+resolution_strategy
+only left            59
+only right           36
+other                24
+accept both sides    16
+Name: count, dtype: int64
+
+=== Held-out Test Set Evaluation ===
+Test accuracy: 0.481
+
+Classification report:
+                   precision    recall  f1-score   support
+
+accept both sides       0.00      0.00      0.00         3
+        only left       0.67      0.83      0.74        12
+       only right       0.25      0.29      0.27         7
+            other       0.50      0.20      0.29         5
+
+         accuracy                           0.48        27
+        macro avg       0.35      0.33      0.32        27
+     weighted avg       0.45      0.48      0.45        27
+
+
+=== 5-Fold Cross-Validation ===
+Mean accuracy : 0.370
+Std deviation : 0.052
+Per-fold      : [np.float64(0.444), np.float64(0.37), np.float64(0.407), np.float64(0.296), np.float64(0.333)]
+
+Final model saved as strategy_model.pkl
+Total training records: 135
+Classes learned: ['accept both sides', 'only left', 'only right', 'other']

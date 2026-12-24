@@ -2,6 +2,7 @@
 import pandas as pd
 import numpy as np
 import joblib
+from pathlib import Path
 
 from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.pipeline import Pipeline
@@ -18,7 +19,8 @@ from features import StructuralFeatureExtractor
 # -------------------------------------------------------------------
 # Load prepared dataset
 # -------------------------------------------------------------------
-data = pd.read_csv("training_data.csv")
+ROOT = Path(__file__).resolve().parent
+data = pd.read_csv(ROOT / "data" / "processed" / "training_data.csv")
 
 # Combine both sides of the conflict for text features
 data["conflict_text"] = (
@@ -131,7 +133,7 @@ print(f"Per-fold      : {[round(s, 3) for s in cv_scores]}")
 # Train final model on ALL available data, then save
 # -------------------------------------------------------------------
 model.fit(X, y)
-joblib.dump(model, "strategy_model.pkl")
+joblib.dump(model, ROOT / "strategy_model.pkl")
 
 print("\nFinal model saved as strategy_model.pkl")
 print("Total training records:", len(data))

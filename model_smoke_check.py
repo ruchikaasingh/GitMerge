@@ -11,13 +11,15 @@ Tests:
 
 import pandas as pd
 import joblib
+from pathlib import Path
 from conflict_resolver import resolve_conflict, parse_git_conflict, apply_strategy
 
 print("=" * 60)
 print("TEST 1: Prediction from dataset row")
 print("=" * 60)
 
-data = pd.read_csv("training_data.csv")
+ROOT = Path(__file__).resolve().parent
+data = pd.read_csv(ROOT / "data" / "processed" / "training_data.csv")
 sample_row = data.iloc[0]
 
 result = resolve_conflict(

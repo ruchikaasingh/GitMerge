@@ -1,10 +1,13 @@
 
 import pandas as pd
+from pathlib import Path
 from features import token_overlap
+
+ROOT = Path(__file__).resolve().parent
 
 # Load the real dataset
 df = pd.read_excel(
-    "ConflictBench.xlsx",
+    ROOT / "data" / "raw" / "ConflictBench.xlsx",
     sheet_name="Paper_Textual_Conflict"
 )
 
@@ -63,7 +66,9 @@ training_data = pd.DataFrame({
     "token_overlap": overlap_scores
 })
 
-training_data.to_csv("training_data.csv", index=False)
+output_path = ROOT / "data" / "processed" / "training_data.csv"
+output_path.parent.mkdir(parents=True, exist_ok=True)
+training_data.to_csv(output_path, index=False)
 
 print("Dataset prepared successfully!")
 print("Total valid records:", len(training_data))
@@ -73,7 +78,7 @@ print("\nCategory distribution:")
 print(training_data["conflict_category"].value_counts())
 print("\nNew structural features (sample):")
 print(training_data[["left_line_count", "right_line_count", "token_overlap"]].head())
-print("\nSaved as training_data.csv")
+print(f"\nSaved as {output_path.relative_to(ROOT)}")
 print("\nLEFT code sample:")
 print(repr(training_data["left_code"].iloc[0][:200]))
 print("\nRIGHT code sample:")

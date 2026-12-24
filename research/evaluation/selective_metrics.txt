@@ -1,0 +1,9 @@
+all test N 27 accuracy 0.48148148148148145 mean maxprob 0.3831112152615677
+threshold=0.35 accepted=18/27 coverage=0.667 accuracy=0.444
+threshold=0.40 accepted=8/27 coverage=0.296 accuracy=0.500
+threshold=0.45 accepted=5/27 coverage=0.185 accuracy=0.200
+threshold=0.50 accepted=2/27 coverage=0.074 accuracy=0.500
+threshold=0.55 accepted=1/27 coverage=0.037 accuracy=0.000
+threshold=0.60 accepted=0
+threshold=0.65 accepted=0
+threshold=0.70 accepted=0

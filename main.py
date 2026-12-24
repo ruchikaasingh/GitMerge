@@ -13,6 +13,13 @@ from backend.database import check_database, get_db
 from backend.models import ConflictReview, to_review_dict
 from backend.schemas import ReviewCreate
 from conflict_resolver import resolve_conflict, parse_git_conflict
+from backend.github_review import (
+    inspect_pull_request,
+    resolve_local_workspace,
+    run_workspace_validation,
+    close_workspace,
+    abort_workspace,
+)
 
 app = FastAPI(
     title="Adaptive Merge Resolution",
@@ -35,7 +42,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -175,3 +182,58 @@ def predict(request: StructuredConflictRequest):
         conflict_category=request.conflict_category or "unknown"
     )
     return result
+
+
+@app.post("/api/github/pr/inspect")
+def inspect_github_pr(request: dict):
+    """Open the base merge in the selected local PR checkout and list conflicts."""
+    try:
+        return inspect_pull_request(request.get("url", ""), request.get("local_repo_path", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/github/workspaces/{workspace_id}/resolve")
+def resolve_github_workspace(workspace_id: str, request: dict):
+    """Apply an explicitly reviewed choice to the selected local repository."""
+    try:
+        return resolve_local_workspace(
+            workspace_id, request.get("strategy", ""), request.get("manual_code"), request.get("manual_path")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/github/workspaces/{workspace_id}/validate")
+def validate_github_workspace(workspace_id: str, request: dict):
+    """Run an explicitly selected supported validation profile after resolution."""
+    try:
+        return run_workspace_validation(workspace_id, request.get("profile", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.delete("/api/github/workspaces/{workspace_id}")
+def delete_github_workspace(workspace_id: str):
+    """Close review state while leaving staged local changes for the developer."""
+    try:
+        close_workspace(workspace_id)
+        return {"message": "Review closed. The local merge and staged files remain in the repository. Review and commit them when ready."}
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/github/workspaces/{workspace_id}/abort")
+def abort_github_workspace(workspace_id: str):
+    """Abort the local merge in the selected repository."""
+    try:
+        abort_workspace(workspace_id)
+        return {"message": "Local merge aborted."}
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc

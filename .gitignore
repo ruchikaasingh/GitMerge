@@ -26,3 +26,5 @@ Thumbs.db
 frontend/node_modules/
 frontend/dist/
 frontend/.env.local
+.merge_workspaces/
+logs/

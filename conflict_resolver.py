@@ -13,6 +13,7 @@ Responsibilities:
 """
 
 import re
+from pathlib import Path
 import joblib
 import pandas as pd
 
@@ -28,7 +29,7 @@ _model = None
 def _get_model():
     global _model
     if _model is None:
-        _model = joblib.load("strategy_model.pkl")
+        _model = joblib.load(Path(__file__).resolve().parent / "strategy_model.pkl")
     return _model
 
 
